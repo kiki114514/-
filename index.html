@@ -1,431 +1,626 @@
-```html
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>簿記仕訳・T字勘定 手書きメモ帳</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter & Noto Sans JP -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
-  <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100dvh;
-      overflow: hidden;
-      font-family: 'Inter', 'Noto Sans JP', sans-serif;
-      background-color: #e2e8f0;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: none;
-    }
-    /* ビューポートとGPUアクセラレーション対応のズームラッパー */
-    #viewport {
-      touch-action: none;
-      overflow: hidden;
-      position: relative;
-      background-color: #cbd5e1;
-      background-image: radial-gradient(#94a3b8 0.75px, transparent 0.75px);
-      background-size: 16px 16px;
-    }
-    #paperWrapper {
-      position: absolute;
-      top: 0;
-      left: 0;
-      transform-origin: 0 0;
-      will-change: transform;
-      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
-      background-color: #fdfdfb;
-    }
-    #drawingCanvas {
-      touch-action: none;
-      cursor: crosshair;
-    }
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
-    @keyframes toastAnim {
-      0% { opacity: 0; transform: translate(-50%, 8px); }
-      15% { opacity: 1; transform: translate(-50%, 0); }
-      85% { opacity: 1; transform: translate(-50%, 0); }
-      100% { opacity: 0; transform: translate(-50%, -8px); }
-    }
-    .toast-badge {
-      animation: toastAnim 2s ease-in-out forwards;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>簿記仕訳・T字勘定 手書きメモ</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #cfd6df;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    touch-action: none;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+  }
+  .toolbar {
+    background: #ffffff;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 6px 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 20;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 8px;
+  }
+  button {
+    border: none;
+    background: transparent;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    white-space: nowrap;
+  }
+  button:active {
+    opacity: 0.7;
+  }
+  button.active {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+  }
+  .color-btn {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid transparent;
+  }
+  .color-btn.active {
+    border-color: #0f172a;
+    transform: scale(1.08);
+    box-shadow: 0 0 0 2px #ffffff inset;
+  }
+  .btn-danger {
+    color: #dc2626;
+    background: #fef2f2;
+  }
+  .btn-primary {
+    color: #ffffff;
+    background: #1e293b;
+  }
+  .btn-accent {
+    color: #1d4ed8;
+    background: #eff6ff;
+  }
+  #zoomLabel {
+    font-size: 11px;
+    font-weight: 700;
+    color: #334155;
+    min-width: 38px;
+    text-align: center;
+  }
+  #pageLabel {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f172a;
+    padding: 0 4px;
+  }
+  #viewport {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    overflow: hidden;
+    background-color: #cfd6df;
+    background-image: radial-gradient(#b4becb 1px, transparent 1px);
+    background-size: 16px 16px;
+    touch-action: none;
+  }
+  #sheetWrap {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 900px;
+    height: 1280px;
+    background: #ffffff;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.18);
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+  #sheetWrap canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 900px;
+    height: 1280px;
+    display: block;
+    touch-action: none;
+  }
+  .hud {
+    position: fixed;
+    bottom: 10px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.9);
+    color: #475569;
+    font-size: 11px;
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+    pointer-events: none;
+    z-index: 15;
+  }
+  #hudLeft { left: 10px; }
+  #hudRight { right: 10px; }
+</style>
 </head>
-<body class="flex flex-col h-[100dvh] text-slate-800">
-
-  <!-- ==================== コンパクト・レスポンシブ ヘッダー ==================== -->
-  <header class="bg-white border-b border-slate-200 shadow-xs z-30 shrink-0">
-    <!-- 上段：罫線テンプレート / ズーム表示・リセット / ページ操作 -->
-    <div class="flex items-center justify-between px-2 sm:px-3 py-1 border-b border-slate-100 gap-1.5 overflow-x-auto no-scrollbar">
-      <!-- テンプレート切り替え -->
-      <div class="flex items-center gap-1 shrink-0">
-        <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
-          <button type="button" data-template="journal4" class="template-btn px-2 py-1 text-[11px] sm:text-xs font-semibold rounded-md transition bg-white text-slate-900 shadow-xs">
-            仕訳帳(4列)
-          </button>
-          <button type="button" data-template="simple2" class="template-btn px-2 py-1 text-[11px] sm:text-xs font-medium rounded-md transition text-slate-600 hover:text-slate-900">
-            シンプル
-          </button>
-          <button type="button" data-template="taccount" class="template-btn px-2 py-1 text-[11px] sm:text-xs font-medium rounded-md transition text-slate-600 hover:text-slate-900">
-            T字(6枠)
-          </button>
-          <button type="button" data-template="hybrid" class="template-btn px-2 py-1 text-[11px] sm:text-xs font-medium rounded-md transition text-slate-600 hover:text-slate-900">
-            仕訳＋T字
-          </button>
-        </div>
-      </div>
-
-      <!-- ズーム倍率表示 & リセット -->
-      <div class="flex items-center gap-1 bg-slate-50 px-1.5 py-0.5 rounded-lg border border-slate-200 shrink-0">
-        <button id="zoomOutBtn" type="button" title="縮小" class="p-1 text-slate-600 hover:bg-slate-200/70 rounded transition">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M20 12H4"/></svg>
-        </button>
-        <span id="zoomIndicator" class="text-[11px] font-bold text-slate-700 min-w-[38px] text-center tabular-nums">100%</span>
-        <button id="zoomInBtn" type="button" title="拡大" class="p-1 text-slate-600 hover:bg-slate-200/70 rounded transition">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
-        </button>
-        <button id="zoomResetBtn" type="button" title="等倍・初期位置に戻す" class="ml-0.5 px-1.5 py-0.5 text-[10px] font-semibold bg-white text-indigo-600 border border-indigo-200 rounded hover:bg-indigo-50 active:bg-indigo-100 transition">
-          リセット
-        </button>
-      </div>
-
-      <!-- ページ切り替え（最大10ページ） -->
-      <div class="flex items-center gap-1 shrink-0">
-        <button id="prevPageBtn" type="button" title="前のページ" class="p-1 rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
-        </button>
-        <span id="pageIndicator" class="text-[11px] font-bold text-slate-700 min-w-[46px] text-center bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200 tabular-nums">
-          1 / 1
-        </span>
-        <button id="nextPageBtn" type="button" title="次のページ" class="p-1 rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-        </button>
-        <button id="addPageBtn" type="button" title="新規ページ追加（最大10ページ）" class="flex items-center gap-0.5 px-2 py-1 text-[11px] font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200 disabled:opacity-40 transition">
-          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-          <span>追加</span>
-        </button>
-      </div>
+<body>
+<div id="app">
+  <div class="toolbar">
+    <div class="group" id="tplGroup">
+      <button data-tpl="journal4" class="active">仕訳帳(4列)</button>
+      <button data-tpl="simple2">シンプル</button>
+      <button data-tpl="t6">T字(6枠)</button>
+      <button data-tpl="mixed">仕訳+T字</button>
     </div>
 
-    <!-- 下段：ペン色・太さ・消しゴム・Undo/Redo・全消去・保存 -->
-    <div class="flex items-center justify-between px-2 sm:px-3 py-1 gap-1.5 overflow-x-auto no-scrollbar">
-      <!-- 筆記ツール -->
-      <div class="flex items-center gap-1.5 shrink-0">
-        <!-- ペン色 -->
-        <div class="flex items-center gap-1.5 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
-          <button type="button" data-color="#1e293b" title="黒" class="color-btn w-5 h-5 rounded-full bg-slate-800 ring-2 ring-offset-1 ring-slate-800 scale-105 transition-transform"></button>
-          <button type="button" data-color="#dc2626" title="赤" class="color-btn w-5 h-5 rounded-full bg-red-600 ring-offset-1 hover:scale-105 transition-transform"></button>
-          <button type="button" data-color="#2563eb" title="青" class="color-btn w-5 h-5 rounded-full bg-blue-600 ring-offset-1 hover:scale-105 transition-transform"></button>
-        </div>
-
-        <!-- ペン太さ（細 1.5px / 中 2.5px / 太 4px） -->
-        <div class="flex items-center gap-0.5 bg-slate-50 p-0.5 rounded-lg border border-slate-200">
-          <button type="button" data-width="1.5" title="細 (1.5px)" class="width-btn flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white text-slate-900 shadow-xs">
-            <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
-            <span>細</span>
-          </button>
-          <button type="button" data-width="2.5" title="中 (2.5px)" class="width-btn flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:text-slate-900">
-            <span class="w-2 h-2 rounded-full bg-current"></span>
-            <span>中</span>
-          </button>
-          <button type="button" data-width="4.0" title="太 (4.0px)" class="width-btn flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:text-slate-900">
-            <span class="w-3 h-3 rounded-full bg-current"></span>
-            <span>太</span>
-          </button>
-        </div>
-
-        <!-- 消しゴム（タップで太さ切替: 標準 / 大） -->
-        <button id="eraserBtn" type="button" title="消しゴム（選択中に再タップでサイズ切替）" class="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H8.5l-4.293-4.293a1 1 0 010-1.414l9.586-9.586a2 2 0 012.828 0l4.586 4.586a2 2 0 010 2.828L13.5 19.828"/></svg>
-          <span id="eraserLabel">消しゴム</span>
-        </button>
-      </div>
-
-      <!-- 履歴・消去・書き出し -->
-      <div class="flex items-center gap-1 shrink-0">
-        <button id="undoBtn" type="button" title="1つ戻る (Undo)" class="p-1.5 rounded-lg text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-35 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
-        </button>
-        <button id="redoBtn" type="button" title="やり直す (Redo)" class="p-1.5 rounded-lg text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-35 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10H11a8 8 0 00-8 8v2m18-10l-6 6m6-6l-6-6"/></svg>
-        </button>
-
-        <!-- 誤操作防止の2段階タップ全消去ボタン -->
-        <button id="clearBtn" type="button" title="2回タップで全消去" class="flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-white text-rose-600 border border-rose-200 hover:bg-rose-50 transition">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-          <span id="clearBtnLabel">全消去</span>
-        </button>
-
-        <button id="exportBtn" type="button" title="PNG画像として保存" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 text-white hover:bg-slate-700 active:bg-slate-900 shadow-xs transition">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-          <span class="hidden sm:inline">画像保存</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- ==================== ズーム＆パン対応 メインキャンバス領域 ==================== -->
-  <main id="viewport" class="flex-1 w-full h-full">
-    <div id="paperWrapper">
-      <!-- 下層：テンプレート罫線キャンバス（消しゴム非対象） -->
-      <canvas id="bgCanvas" class="absolute inset-0 pointer-events-none"></canvas>
-      <!-- 上層：低遅延手書きキャンバス -->
-      <canvas id="drawingCanvas" class="absolute inset-0"></canvas>
+    <div class="group">
+      <button id="zoomOut">−</button>
+      <span id="zoomLabel">100%</span>
+      <button id="zoomIn">＋</button>
+      <button id="zoomReset">リセット</button>
     </div>
 
-    <!-- 操作ヒント＆保存ステータス -->
-    <div class="absolute bottom-2 left-3 right-3 flex items-center justify-between pointer-events-none z-20">
-      <div class="text-[10px] sm:text-[11px] text-slate-600 bg-white/85 backdrop-blur-xs px-2.5 py-0.5 rounded-full border border-slate-200/80 shadow-2xs">
-        1本指：手書き / 2本指：拡大縮小・移動
-      </div>
-      <div id="saveStatus" class="text-[10px] sm:text-[11px] text-slate-500 bg-white/85 backdrop-blur-xs px-2.5 py-0.5 rounded-full border border-slate-200/80 shadow-2xs">
-        保存済み
-      </div>
+    <div class="group">
+      <button id="prevPage">前へ</button>
+      <span id="pageLabel">1 / 1</span>
+      <button id="nextPage">次へ</button>
+      <button id="addPage" class="btn-accent">＋追加</button>
     </div>
-  </main>
 
-  <!-- トースト通知用コンテナ -->
-  <div id="toastContainer" class="fixed bottom-11 left-1/2 z-50 pointer-events-none"></div>
+    <div class="group" id="colorGroup">
+      <button class="color-btn active" data-color="#1e293b" style="background:#1e293b;" aria-label="黒"></button>
+      <button class="color-btn" data-color="#dc2626" style="background:#dc2626;" aria-label="赤"></button>
+      <button class="color-btn" data-color="#2563eb" style="background:#2563eb;" aria-label="青"></button>
+    </div>
 
-  <!-- ==================== アプリケーションスクリプト ==================== -->
-  <script>
-    (function () {
-      'use strict';
+    <div class="group" id="sizeGroup">
+      <button data-size="2.2" class="active">細</button>
+      <button data-size="4.0">中</button>
+      <button data-size="6.5">太</button>
+      <button id="eraserBtn">消しゴム</button>
+    </div>
 
-      // --- DOM参照 ---
-      const viewport = document.getElementById('viewport');
-      const paperWrapper = document.getElementById('paperWrapper');
-      const bgCanvas = document.getElementById('bgCanvas');
-      const drawingCanvas = document.getElementById('drawingCanvas');
+    <div class="group">
+      <button id="undoBtn">↩ 戻す</button>
+      <button id="clearBtn" class="btn-danger">全消去</button>
+      <button id="saveImgBtn" class="btn-primary">画像保存</button>
+    </div>
+  </div>
 
-      // 超低遅延コンテキスト (desynchronized: true)
-      const bgCtx = bgCanvas.getContext('2d', { alpha: false });
-      const drawCtx = drawingCanvas.getContext('2d', {
-        desynchronized: true,
-        alpha: true,
-        willReadFrequently: false
+  <div id="viewport">
+    <div id="sheetWrap">
+      <canvas id="bgCanvas"></canvas>
+      <canvas id="inkCanvas"></canvas>
+    </div>
+  </div>
+
+  <div id="hudLeft" class="hud">1本指：手書き ／ 2本指：拡大縮小・移動</div>
+  <div id="hudRight" class="hud">準備完了</div>
+</div>
+
+<script>
+(function() {
+  const SHEET_W = 900;
+  const SHEET_H = 1280;
+  const STORAGE_KEY = 'boki_memo_pages_v2';
+
+  const viewport = document.getElementById('viewport');
+  const sheetWrap = document.getElementById('sheetWrap');
+  const bgCanvas = document.getElementById('bgCanvas');
+  const inkCanvas = document.getElementById('inkCanvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  const inkCtx = inkCanvas.getContext('2d');
+
+  const zoomLabel = document.getElementById('zoomLabel');
+  const pageLabel = document.getElementById('pageLabel');
+  const hudRight = document.getElementById('hudRight');
+  const eraserBtn = document.getElementById('eraserBtn');
+
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let pages = [{ template: 'journal4', dataUrl: null }];
+  let currentPage = 0;
+
+  let penColor = '#1e293b';
+  let penSize = 2.2;
+  let isEraser = false;
+
+  let scale = 1;
+  let panX = 0;
+  let panY = 12;
+
+  let undoStack = [];
+  let preStrokeSnapshot = null;
+  let saveTimer = null;
+
+  function setupCanvasResolution() {
+    bgCanvas.width = SHEET_W * dpr;
+    bgCanvas.height = SHEET_H * dpr;
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    inkCanvas.width = SHEET_W * dpr;
+    inkCanvas.height = SHEET_H * dpr;
+    inkCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    inkCtx.lineCap = 'round';
+    inkCtx.lineJoin = 'round';
+  }
+
+  function applyTransform() {
+    sheetWrap.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
+    zoomLabel.textContent = Math.round(scale * 100) + '%';
+  }
+
+  function resetView() {
+    const vw = viewport.clientWidth || window.innerWidth;
+    const fitScale = Math.min(Math.max((vw - 24) / SHEET_W, 0.35), 1.3);
+    scale = fitScale;
+    panX = Math.max((vw - SHEET_W * scale) / 2, 12);
+    panY = 12;
+    applyTransform();
+  }
+
+  function drawAmountGuides(ctx, xRight, yTop, yBottom) {
+    ctx.save();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    for (let i = 1; i <= 2; i++) {
+      const gx = xRight - i * 48;
+      ctx.beginPath();
+      ctx.moveTo(gx, yTop);
+      ctx.lineTo(gx, yBottom);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawTemplate(tpl) {
+    bgCtx.clearRect(0, 0, SHEET_W, SHEET_H);
+    bgCtx.fillStyle = '#ffffff';
+    bgCtx.fillRect(0, 0, SHEET_W, SHEET_H);
+
+    const margin = 28;
+    const top = 32;
+    const bottom = SHEET_H - 28;
+    const left = margin;
+    const right = SHEET_W - margin;
+    const width = right - left;
+
+    if (tpl === 'journal4') {
+      const headerH = 42;
+      const rows = 18;
+      const rowH = (bottom - top - headerH) / rows;
+      const noW = 44;
+      const amtW = 148;
+      const subjW = (width - noW - amtW * 2) / 2;
+
+      const xNo = left;
+      const xDrSubj = xNo + noW;
+      const xDrAmt = xDrSubj + subjW;
+      const xMid = xDrAmt + amtW;
+      const xCrAmt = xMid + subjW;
+
+      // Header fill
+      bgCtx.fillStyle = '#f8fafc';
+      bgCtx.fillRect(left, top, width, headerH);
+
+      // Amount digit guides
+      drawAmountGuides(bgCtx, xMid, top + headerH, bottom);
+      drawAmountGuides(bgCtx, right, top + headerH, bottom);
+
+      // Horizontal lines
+      for (let r = 0; r <= rows; r++) {
+        const y = top + headerH + r * rowH;
+        bgCtx.beginPath();
+        bgCtx.strokeStyle = (r === 0 || r === rows) ? '#64748b' : '#cbd5e1';
+        bgCtx.lineWidth = (r === 0) ? 1.5 : 1;
+        bgCtx.moveTo(left, y);
+        bgCtx.lineTo(right, y);
+        bgCtx.stroke();
+
+        if (r < rows) {
+          bgCtx.fillStyle = '#94a3b8';
+          bgCtx.font = '600 13px sans-serif';
+          bgCtx.textAlign = 'center';
+          bgCtx.textBaseline = 'middle';
+          bgCtx.fillText(String(r + 1), xNo + noW / 2, y + rowH / 2);
+        }
+      }
+
+      // Outer & vertical borders
+      bgCtx.strokeStyle = '#64748b';
+      bgCtx.lineWidth = 1.5;
+      bgCtx.strokeRect(left, top, width, bottom - top);
+
+      [xDrSubj, xDrAmt, xCrAmt].forEach(x => {
+        bgCtx.beginPath();
+        bgCtx.strokeStyle = '#94a3b8';
+        bgCtx.lineWidth = 1;
+        bgCtx.moveTo(x, top);
+        bgCtx.lineTo(x, bottom);
+        bgCtx.stroke();
       });
 
-      const templateBtns = document.querySelectorAll('.template-btn');
-      const colorBtns = document.querySelectorAll('.color-btn');
-      const widthBtns = document.querySelectorAll('.width-btn');
-      const eraserBtn = document.getElementById('eraserBtn');
-      const eraserLabel = document.getElementById('eraserLabel');
-      const undoBtn = document.getElementById('undoBtn');
-      const redoBtn = document.getElementById('redoBtn');
-      const clearBtn = document.getElementById('clearBtn');
-      const clearBtnLabel = document.getElementById('clearBtnLabel');
-      const exportBtn = document.getElementById('exportBtn');
+      // Center thick divider
+      bgCtx.beginPath();
+      bgCtx.strokeStyle = '#334155';
+      bgCtx.lineWidth = 2.2;
+      bgCtx.moveTo(xMid, top);
+      bgCtx.lineTo(xMid, bottom);
+      bgCtx.stroke();
 
-      const zoomInBtn = document.getElementById('zoomInBtn');
-      const zoomOutBtn = document.getElementById('zoomOutBtn');
-      const zoomResetBtn = document.getElementById('zoomResetBtn');
-      const zoomIndicator = document.getElementById('zoomIndicator');
+      // Header text
+      bgCtx.fillStyle = '#1e293b';
+      bgCtx.font = '700 14px sans-serif';
+      bgCtx.textAlign = 'center';
+      bgCtx.textBaseline = 'middle';
+      const hy = top + headerH / 2;
+      bgCtx.fillText('No.', xNo + noW / 2, hy);
+      bgCtx.fillText('借方勘定科目', xDrSubj + subjW / 2, hy);
+      bgCtx.fillText('借方金額', xDrAmt + amtW / 2, hy);
+      bgCtx.fillText('貸方勘定科目', xMid + subjW / 2, hy);
+      bgCtx.fillText('貸方金額', xCrAmt + amtW / 2, hy);
 
-      const prevPageBtn = document.getElementById('prevPageBtn');
-      const nextPageBtn = document.getElementById('nextPageBtn');
-      const addPageBtn = document.getElementById('addPageBtn');
-      const pageIndicator = document.getElementById('pageIndicator');
-      const saveStatus = document.getElementById('saveStatus');
-      const toastContainer = document.getElementById('toastContainer');
+    } else if (tpl === 'simple2') {
+      const headerH = 42;
+      const rows = 20;
+      const rowH = (bottom - top - headerH) / rows;
+      const xMid = left + width / 2;
 
-      // --- 定数・設定 ---
-      const STORAGE_KEY = 'boki_memo_ultra_v2';
-      const MAX_PAGES = 10;
-      const MIN_SCALE = 0.5;
-      const MAX_SCALE = 4.0;
+      bgCtx.fillStyle = '#f8fafc';
+      bgCtx.fillRect(left, top, width, headerH);
 
-      // --- アプリ状態 ---
-      let state = {
-        pages: [
-          { id: 'page_' + Date.now(), template: 'journal4', dataUrl: null }
-        ],
-        currentPageIndex: 0
-      };
+      drawAmountGuides(bgCtx, xMid, top + headerH, bottom);
+      drawAmountGuides(bgCtx, right, top + headerH, bottom);
 
-      // 筆記ツール設定
-      let tool = {
-        mode: 'pen',       // 'pen' | 'eraser'
-        color: '#1e293b',
-        lineWidth: 1.5,    // 1.5 | 2.5 | 4.0
-        eraserSizeIdx: 0,  // 0: 標準(18px), 1: 大(38px)
-        eraserSizes: [18, 38]
-      };
-
-      // 論理キャンバスサイズ（CSSピクセル基準）
-      let canvasLogicalW = 0;
-      let canvasLogicalH = 0;
-
-      // ビューポート・ズーム・パン状態
-      let transform = {
-        scale: 1,
-        x: 0,
-        y: 0
-      };
-
-      // マルチタッチ＆描画管理
-      const activePointers = new Map(); // pointerId -> { x, y, pointerType }
-      let gestureMode = 'none';         // 'none' | 'draw' | 'pinch'
-      let drawStartTime = 0;
-      let preStrokeSnapshot = null;     // ズーム誤爆時のロールバック用 ImageData
-      let strokePoints = [];            // 現在のストローク座標配列
-      let lastMidPoint = null;
-
-      // ピンチ操作用基準値
-      let pinchStartDist = 0;
-      let pinchStartScale = 1;
-      let pinchStartCenter = { x: 0, y: 0 };
-      let pinchStartTranslate = { x: 0, y: 0 };
-
-      // Undo / Redo スタック（ページIDごとに管理）
-      const historyMap = new Map(); // pageId -> { undo: ImageData[], redo: ImageData[] }
-
-      // 非同期デバウンス保存用タイマー
-      let saveDebounceTimer = null;
-      let clearConfirmTimer = null;
-      let isClearConfirmPending = false;
-
-      // --- 初期化 ---
-      function init() {
-        loadFromStorage();
-        setupCanvasDimensions(false);
-        resetTransform(false);
-        updateUI();
-        bindEvents();
+      for (let r = 0; r <= rows; r++) {
+        const y = top + headerH + r * rowH;
+        bgCtx.beginPath();
+        bgCtx.strokeStyle = r === 0 ? '#64748b' : '#cbd5e1';
+        bgCtx.lineWidth = r === 0 ? 1.5 : 1;
+        bgCtx.moveTo(left, y);
+        bgCtx.lineTo(right, y);
+        bgCtx.stroke();
       }
 
-      // --- localStorage 読み込み ---
-      function loadFromStorage() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return;
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.pages) && parsed.pages.length > 0) {
-            state.pages = parsed.pages.slice(0, MAX_PAGES);
-            state.currentPageIndex = Math.min(
-              Math.max(0, parsed.currentPageIndex || 0),
-              state.pages.length - 1
-            );
+      bgCtx.strokeStyle = '#64748b';
+      bgCtx.lineWidth = 1.5;
+      bgCtx.strokeRect(left, top, width, bottom - top);
+
+      bgCtx.beginPath();
+      bgCtx.strokeStyle = '#334155';
+      bgCtx.lineWidth = 2.2;
+      bgCtx.moveTo(xMid, top);
+      bgCtx.lineTo(xMid, bottom);
+      bgCtx.stroke();
+
+      bgCtx.fillStyle = '#1e293b';
+      bgCtx.font = '700 15px sans-serif';
+      bgCtx.textAlign = 'center';
+      bgCtx.textBaseline = 'middle';
+      bgCtx.fillText('借 方', left + width / 4, top + headerH / 2);
+      bgCtx.fillText('貸 方', xMid + width / 4, top + headerH / 2);
+
+    } else if (tpl === 't6') {
+      const cols = 2;
+      const rows = 3;
+      const gapX = 32;
+      const gapY = 28;
+      const boxW = (width - gapX) / cols;
+      const boxH = (bottom - top - gapY * (rows - 1)) / rows;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const bx = left + c * (boxW + gapX);
+          const by = top + r * (boxH + gapY);
+          const titleH = 42;
+          const midX = bx + boxW / 2;
+
+          // Title underline
+          bgCtx.fillStyle = '#f8fafc';
+          bgCtx.fillRect(bx, by, boxW, titleH);
+
+          // Ruled lines inside T
+          const subRows = 8;
+          const subH = (boxH - titleH) / subRows;
+          for (let sr = 1; sr < subRows; sr++) {
+            const sy = by + titleH + sr * subH;
+            bgCtx.beginPath();
+            bgCtx.strokeStyle = '#e2e8f0';
+            bgCtx.lineWidth = 1;
+            bgCtx.moveTo(bx + 6, sy);
+            bgCtx.lineTo(bx + boxW - 6, sy);
+            bgCtx.stroke();
           }
-        } catch (err) {
-          console.error('ストレージ読み込みエラー:', err);
+
+          // T bar & stem
+          bgCtx.beginPath();
+          bgCtx.strokeStyle = '#1e293b';
+          bgCtx.lineWidth = 2.2;
+          bgCtx.moveTo(bx, by + titleH);
+          bgCtx.lineTo(bx + boxW, by + titleH);
+          bgCtx.moveTo(midX, by + titleH);
+          bgCtx.lineTo(midX, by + boxH);
+          bgCtx.stroke();
+
+          bgCtx.fillStyle = '#94a3b8';
+          bgCtx.font = '600 12px sans-serif';
+          bgCtx.textAlign = 'left';
+          bgCtx.textBaseline = 'middle';
+          bgCtx.fillText('勘定科目：', bx + 10, by + titleH / 2);
         }
       }
 
-      // --- 非同期デバウンス保存（描画ラグをゼロにするため描画中は絶対に実行しない） ---
-      function scheduleAsyncSave() {
-        saveStatus.textContent = '未保存...';
-        if (saveDebounceTimer) {
-          clearTimeout(saveDebounceTimer);
-        }
-        saveDebounceTimer = setTimeout(() => {
-          const performSave = () => {
-            try {
-              const currentPage = state.pages[state.currentPageIndex];
-              if (currentPage) {
-                currentPage.dataUrl = drawingCanvas.toDataURL('image/png');
-              }
-              localStorage.setItem(STORAGE_KEY, JSON.stringify({
-                pages: state.pages,
-                currentPageIndex: state.currentPageIndex
-              }));
-              saveStatus.textContent = '自動保存済み';
-            } catch (err) {
-              console.error('自動保存失敗:', err);
-              saveStatus.textContent = '保存容量上限';
-              showToast('保存容量が上限に達しました。不要なページを消去してください。');
-            }
-          };
+    } else if (tpl === 'mixed') {
+      const splitX = left + width * 0.56;
+      const journalW = splitX - left - 16;
+      const headerH = 40;
+      const rows = 18;
+      const rowH = (bottom - top - headerH) / rows;
+      const amtW = 92;
+      const subjW = (journalW - amtW * 2) / 2;
 
-          if ('requestIdleCallback' in window) {
-            requestIdleCallback(performSave, { timeout: 1000 });
-          } else {
-            setTimeout(performSave, 0);
-          }
-        }, 800);
+      const xDrSubj = left;
+      const xDrAmt = xDrSubj + subjW;
+      const xMid = xDrAmt + amtW;
+      const xCrAmt = xMid + subjW;
+      const jRight = left + journalW;
+
+      bgCtx.fillStyle = '#f8fafc';
+      bgCtx.fillRect(left, top, journalW, headerH);
+
+      for (let r = 0; r <= rows; r++) {
+        const y = top + headerH + r * rowH;
+        bgCtx.beginPath();
+        bgCtx.strokeStyle = r === 0 ? '#64748b' : '#cbd5e1';
+        bgCtx.lineWidth = r === 0 ? 1.5 : 1;
+        bgCtx.moveTo(left, y);
+        bgCtx.lineTo(jRight, y);
+        bgCtx.stroke();
       }
 
-      // --- キャンバス解像度・サイズ設定（DPR最大2制限で高速化） ---
-      function setupCanvasDimensions(preserveCurrent) {
-        const rect = viewport.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      bgCtx.strokeStyle = '#64748b';
+      bgCtx.lineWidth = 1.5;
+      bgCtx.strokeRect(left, top, journalW, bottom - top);
 
-        let existingDataUrl = null;
-        if (preserveCurrent && drawingCanvas.width > 0 && drawingCanvas.height > 0) {
-          existingDataUrl = drawingCanvas.toDataURL('image/png');
-        } else {
-          const page = state.pages[state.currentPageIndex];
-          existingDataUrl = page ? page.dataUrl : null;
+      [xDrAmt, xCrAmt].forEach(x => {
+        bgCtx.beginPath();
+        bgCtx.strokeStyle = '#94a3b8';
+        bgCtx.lineWidth = 1;
+        bgCtx.moveTo(x, top);
+        bgCtx.lineTo(x, bottom);
+        bgCtx.stroke();
+      });
+
+      bgCtx.beginPath();
+      bgCtx.strokeStyle = '#334155';
+      bgCtx.lineWidth = 2;
+      bgCtx.moveTo(xMid, top);
+      bgCtx.lineTo(xMid, bottom);
+      bgCtx.stroke();
+
+      bgCtx.fillStyle = '#1e293b';
+      bgCtx.font = '700 12px sans-serif';
+      bgCtx.textAlign = 'center';
+      bgCtx.textBaseline = 'middle';
+      const hy = top + headerH / 2;
+      bgCtx.fillText('借方科目', xDrSubj + subjW / 2, hy);
+      bgCtx.fillText('金額', xDrAmt + amtW / 2, hy);
+      bgCtx.fillText('貸方科目', xMid + subjW / 2, hy);
+      bgCtx.fillText('金額', xCrAmt + amtW / 2, hy);
+
+      // Right side: 3 T-accounts
+      const tLeft = splitX + 8;
+      const tW = right - tLeft;
+      const tRows = 3;
+      const tGap = 24;
+      const tH = (bottom - top - tGap * (tRows - 1)) / tRows;
+
+      for (let r = 0; r < tRows; r++) {
+        const by = top + r * (tH + tGap);
+        const titleH = 38;
+        const midX = tLeft + tW / 2;
+
+        bgCtx.fillStyle = '#f8fafc';
+        bgCtx.fillRect(tLeft, by, tW, titleH);
+
+        const subRows = 8;
+        const subH = (tH - titleH) / subRows;
+        for (let sr = 1; sr < subRows; sr++) {
+          const sy = by + titleH + sr * subH;
+          bgCtx.beginPath();
+          bgCtx.strokeStyle = '#e2e8f0';
+          bgCtx.lineWidth = 1;
+          bgCtx.moveTo(tLeft + 4, sy);
+          bgCtx.lineTo(tLeft + tW - 4, sy);
+          bgCtx.stroke();
         }
 
-        canvasLogicalW = Math.max(300, Math.floor(rect.width));
-        canvasLogicalH = Math.max(300, Math.floor(rect.height));
+        bgCtx.beginPath();
+        bgCtx.strokeStyle = '#1e293b';
+        bgCtx.lineWidth = 2;
+        bgCtx.moveTo(tLeft, by + titleH);
+        bgCtx.lineTo(tLeft + tW, by + titleH);
+        bgCtx.moveTo(midX, by + titleH);
+        bgCtx.lineTo(midX, by + tH);
+        bgCtx.stroke();
 
-        paperWrapper.style.width = `${canvasLogicalW}px`;
-        paperWrapper.style.height = `${canvasLogicalH}px`;
+        bgCtx.fillStyle = '#94a3b8';
+        bgCtx.font = '600 12px sans-serif';
+        bgCtx.textAlign = 'left';
+        bgCtx.textBaseline = 'middle';
+        bgCtx.fillText('勘定：', tLeft + 8, by + titleH / 2);
+      }
+    }
+  }
 
-        [bgCanvas, drawingCanvas].forEach(c => {
-          c.width = Math.floor(canvasLogicalW * dpr);
-          c.height = Math.floor(canvasLogicalH * dpr);
-          c.style.width = `${canvasLogicalW}px`;
-          c.style.height = `${canvasLogicalH}px`;
-        });
+  function updateToolbarUI() {
+    const page = pages[currentPage];
+    pageLabel.textContent = `${currentPage + 1} / ${pages.length}`;
+    document.querySelectorAll('#tplGroup button').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tpl === page.template);
+    });
+  }
 
-        bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  function loadPage(index) {
+    currentPage = index;
+    undoStack = [];
+    const page = pages[currentPage];
+    drawTemplate(page.template);
+    inkCtx.clearRect(0, 0, SHEET_W, SHEET_H);
+    if (page.dataUrl) {
+      const img = new Image();
+      img.onload = () => {
+        inkCtx.save();
+        inkCtx.globalCompositeOperation = 'source-over';
+        inkCtx.drawImage(img, 0, 0, SHEET_W, SHEET_H);
+        inkCtx.restore();
+      };
+      img.src = page.dataUrl;
+    }
+    updateToolbarUI();
+  }
 
-        renderBackgroundTemplate();
+  function scheduleSave() {
+    hudRight.textContent = '編集中...';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        pages[currentPage].dataUrl = inkCanvas.toDataURL('image/png');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          currentPage,
+          pages
+        }));
+        hudRight.textContent = '保存済み';
+      } catch (e) {
+        hudRight.textContent = '保存容量上限';
+      }
+    }, 700);
+  }
 
-        drawCtx.clearRect(0, 0, canvasLogicalW, canvasLogicalH);
-        if (existingDataUrl) {
-          const img = new Image();
-          img.onload = () => {
-            drawCtx.save();
-            drawCtx.globalCompositeOperation = 'source-over';
-            drawCtx.drawImage(img, 0, 0, canvasLogicalW, canvasLogicalH);
-            drawCtx.restore();
-          };
-          img.src = existingDataUrl;
+  function loadFromStorage() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.pages) && parsed.pages.length > 0) {
+          pages = parsed.pages;
+          currentPage = Math.min(parsed.currentPage || 0, pages.length - 1);
         }
       }
+    } catch (e) {}
+  }
 
-      // --- 4種類の簿記罫線テンプレート描画 ---
-      function renderBackgroundTemplate() {
-        const w = canvasLogicalW;
-        const h = canvasLogicalH;
-        const page = state.pages[state.currentPageIndex];
-        const tpl = page ? page.template : 'journal4';
-
-        // 背景紙色
-        bgCtx.fillStyle = '#fdfdfb';
-        bgCtx.fillRect(0, 0, w, h);
-
-        // 微細ドットグリッド（文字・数字の整列サポート）
-        bgCtx.fillStyle = '#e2e8f0';
-        const step = 24;
-        for (let x = step; x < w; x += step) {
-          for (let y = step; y < h; y += step) {
-            bgCtx.fillRect(x, y, 1, 1);
-          }
-        }
-
-        if (tpl === 'journal4') {
-          drawTemplateJournal4(w, h);
-        }
+  // Pointer & Gesture Handling
+  const pointers = new Map();
+  let mode = 'idle'; // 'idle
